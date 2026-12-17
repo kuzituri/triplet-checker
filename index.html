@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Triplet Checker v15 — 三連符チェッカー</title>
+<title>Triplet Checker v16 — 三連符チェッカー</title>
 <style>
   :root { color-scheme: dark; --bg:#111; --panel:#1b1b1f; --line:#333; --text:#eee; --muted:#999; --accent:#e8c832; --good:#4caf50; --warn:#ff9800; --bad:#f44336; }
   * { box-sizing: border-box; }
@@ -46,7 +46,7 @@
 </head>
 <body>
 <main>
-  <h1>TRIPLET <span class="sub">CHECKER</span> <span style="font-size:14px;color:var(--muted)">v15</span></h1>
+  <h1>TRIPLET <span class="sub">CHECKER</span> <span style="font-size:14px;color:var(--muted)">v16</span></h1>
   <p class="note">ギターの音をマイク／オーディオインターフェースで拾い、メトロノームの三連符グリッド（1拍に3音）からのずれをmsで表示する。<strong>クリック音を拾わないようヘッドホン推奨。</strong>歪みが強いと検出が鈍るので、クリーン〜軽いクランチが正確だ。</p>
 
   <div class="panel">
@@ -162,7 +162,7 @@ bpmRange.addEventListener("input",()=>syncBpm("range"));
 sensEl.addEventListener("input",()=>$("sensVal").textContent=Number(sensEl.value).toFixed(3));
 offsetEl.addEventListener("input",()=>$("offsetVal").textContent=offsetEl.value);
 clickVolEl.addEventListener("input",()=>$("clickVolVal").textContent=clickVolEl.value);
-function gainValue(){ const v=Number(gainEl.value)/100; return v>=0 ? 4*Math.pow(2.5,v) : 4*Math.pow(10,v); } // 中央=x4、右端=x10、左端=x0.4
+function gainValue(){ const v=Number(gainEl.value)/100; return v>=0 ? 4*Math.pow(25,v) : 4*Math.pow(10,v); } // 中央=x4、右端=x100、左端=x0.4
 gainEl.addEventListener("input",()=>{ const g=gainValue(); $("gainVal").textContent="x"+(g>=10?Math.round(g):g.toFixed(1)); if(gainNode) gainNode.gain.value=g; });
 syncBpm("num");
 
