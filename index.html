@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triplet Checker — 三連符チェッカー</title>
+<style>
+  :root { color-scheme: dark; --bg:#111; --panel:#1b1b1f; --line:#333; --text:#eee; --muted:#999; --accent:#e8c832; --good:#4caf50; --warn:#ff9800; --bad:#f44336; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 4px 0 2px; letter-spacing: .04em; }
+  h1 .sub { color: var(--accent); }
+  .note { color: var(--muted); font-size: 13px; margin: 0 0 14px; line-height: 1.6; }
+  .panel { background: var(--panel); border:1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .row { display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
+  .row > .grow { flex:1 1 200px; }
+  label { font-size:13px; color:var(--muted); display:block; margin-bottom:4px; }
+  input[type=range] { width:100%; }
+  input[type=number] { width:84px; background:#000; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px; font-size:20px; text-align:center; }
+  button { background:var(--accent); color:#111; border:0; border-radius:10px; padding:12px 22px; font-size:16px; font-weight:700; cursor:pointer; }
+  button.secondary { background:#2a2a30; color:var(--text); border:1px solid var(--line); font-weight:400; padding:10px 16px; font-size:14px; }
+  button:disabled { opacity:.45; cursor:default; }
+  .val { color:var(--text); font-variant-numeric: tabular-nums; }
+  #verdict { font-size:20px; font-weight:700; min-height:28px; }
+  #lastDev { font-size:44px; font-weight:800; font-variant-numeric: tabular-nums; line-height:1.1; }
+  .stats { display:grid; grid-template-columns: repeat(auto-fit, minmax(120px,1fr)); gap:10px; }
+  .stat { background:#141417; border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center; }
+  .stat .k { font-size:12px; color:var(--muted); }
+  .stat .v { font-size:22px; font-weight:700; font-variant-numeric: tabular-nums; }
+  canvas { width:100%; height:190px; display:block; background:#0b0b0d; border:1px solid var(--line); border-radius:10px; }
+  #levelWrap { height:10px; background:#000; border:1px solid var(--line); border-radius:5px; overflow:hidden; }
+  #level { height:100%; width:0%; background:var(--good); transition: width 40ms linear; }
+  .flash { transition: background .06s; }
+  .check { display:flex; align-items:center; gap:6px; font-size:14px; color:var(--text); }
+  .check label { margin:0; color:var(--text); font-size:14px; }
+  #err { color:var(--bad); font-size:14px; min-height:20px; }
+  .pos1{color:#4fc3f7}.pos2{color:#ba68c8}.pos3{color:#ffb74d}
+</style>
+</head>
+<body>
+<main>
+  <h1>TRIPLET <span class="sub">CHECKER</span></h1>
+  <p class="note">ギターの音をマイク／オーディオインターフェースで拾い、メトロノームの三連符グリッド（1拍に3音）からのずれをmsで表示する。<strong>クリック音を拾わないようヘッドホン推奨。</strong>歪みが強いと検出が鈍るので、クリーン〜軽いクランチが正確だ。</p>
+
+  <div class="panel">
+    <div class="row">
+      <div>
+        <label for="bpm">BPM（1拍＝三連符3音）</label>
+        <input type="number" id="bpm" min="40" max="260" step="1" value="150">
+      </div>
+      <div class="grow">
+        <label>BPMスライダー <span class="val" id="bpmVal">150</span>（三連符1音 = <span class="val" id="intervalVal">133</span>ms）</label>
+        <input type="range" id="bpmRange" min="40" max="260" step="1" value="150">
+      </div>
+      <div>
+        <button id="startBtn">▶ 開始</button>
+        <button id="resetBtn" class="secondary">統計リセット</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div class="grow">
+        <label>検出感度（小さいほど敏感） <span class="val" id="sensVal">0.08</span></label>
+        <input type="range" id="sens" min="0.02" max="0.30" step="0.01" value="0.08">
+      </div>
+      <div class="grow">
+        <label>遅延補正オフセット <span class="val" id="offsetVal">0</span>ms（全部+20msなら−20に）</label>
+        <input type="range" id="offset" min="-100" max="100" step="1" value="0">
+      </div>
+      <div class="check">
+        <input type="checkbox" id="subClick">
+        <label for="subClick">三連符クリックも鳴らす</label>
+      </div>
+    </div>
+    <div style="margin-top:12px">
+      <label>入力レベル</label>
+      <div id="levelWrap"><div id="level"></div></div>
+    </div>
+    <div id="err"></div>
+  </div>
+
+  <div class="panel flash" id="devPanel">
+    <div class="row">
+      <div>
+        <label>直近の音のずれ（−早い／＋遅い）</label>
+        <div id="lastDev">-- ms</div>
+      </div>
+      <div class="grow">
+        <div id="verdict">開始して、クリックに合わせて三連符を弾いてくれ。</div>
+        <div class="note" style="margin:4px 0 0">判定は直近30音。位置別平均で「タカタッ」型（2音目が寄って3音目が遅れる）も見える。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <canvas id="tl" width="1600" height="380"></canvas>
+    <div class="note" style="margin:8px 0 0">横軸＝時間（直近4拍）、縦軸＝グリッドからのずれ。点の色は拍内の位置：<span class="pos1">■1音目</span> <span class="pos2">■2音目</span> <span class="pos3">■3音目</span>。真ん中の線に乗っていれば三連符だ。</div>
+  </div>
+
+  <div class="panel">
+    <div class="stats">
+      <div class="stat"><div class="k">検出数（直近30）</div><div class="v" id="stN">0</div></div>
+      <div class="stat"><div class="k">平均ずれ</div><div class="v" id="stMean">--</div></div>
+      <div class="stat"><div class="k">ばらつき（標準偏差）</div><div class="v" id="stSd">--</div></div>
+      <div class="stat"><div class="k">±15ms以内</div><div class="v" id="stIn15">--</div></div>
+      <div class="stat"><div class="k pos1">1音目 平均</div><div class="v" id="stP1">--</div></div>
+      <div class="stat"><div class="k pos2">2音目 平均</div><div class="v" id="stP2">--</div></div>
+      <div class="stat"><div class="k pos3">3音目 平均</div><div class="v" id="stP3">--</div></div>
+    </div>
+  </div>
+
+  <p class="note">使い方：開始 → マイク許可 → 1拍目に合わせて三連符を刻む。検出が暴れる場合は感度を上げ（数値を大きく）、音を拾わない場合は感度を下げる（数値を小さく）。全部の音が同じだけ＋に寄る場合は遅延補正を−側へ。GitHub Pagesにこのindex.htmlを置くだけで動く（マイク使用のためHTTPS必須）。</p>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const bpmEl=$("bpm"), bpmRange=$("bpmRange"), sensEl=$("sens"), offsetEl=$("offset");
+let ctx=null, stream=null, analyser=null, rafId=null, schedTimer=null;
+let running=false;
+let nextBeatTime=0, beatCount=0, gridStart=0;
+let prevMag=null, prevFlux=0, lastOnsetAt=-1;
+let onsets=[]; // {t (ctx time), dev ms, pos 0..2}
+
+function bpm(){ return Math.min(260, Math.max(40, Number(bpmEl.value)||150)); }
+function beatSec(){ return 60/bpm(); }
+function tripletMs(){ return beatSec()*1000/3; }
+function syncBpm(from){
+  if(from==="range") bpmEl.value=bpmRange.value; else bpmRange.value=bpmEl.value;
+  $("bpmVal").textContent=bpm();
+  $("intervalVal").textContent=Math.round(tripletMs());
+}
+bpmEl.addEventListener("input",()=>syncBpm("num"));
+bpmRange.addEventListener("input",()=>syncBpm("range"));
+sensEl.addEventListener("input",()=>$("sensVal").textContent=Number(sensEl.value).toFixed(2));
+offsetEl.addEventListener("input",()=>$("offsetVal").textContent=offsetEl.value);
+syncBpm("num");
+
+function clickAt(t, freq, gain){
+  const o=ctx.createOscillator(), g=ctx.createGain();
+  o.frequency.value=freq; o.type="sine";
+  g.gain.setValueAtTime(gain,t);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.045);
+  o.connect(g).connect(ctx.destination);
+  o.start(t); o.stop(t+0.05);
+}
+function scheduler(){
+  while(nextBeatTime < ctx.currentTime + 0.15){
+    const bs=beatSec();
+    clickAt(nextBeatTime, beatCount%4===0?1568:1047, 0.25);
+    if($("subClick").checked){
+      clickAt(nextBeatTime+bs/3, 784, 0.10);
+      clickAt(nextBeatTime+2*bs/3, 784, 0.10);
+    }
+    nextBeatTime += bs;
+    beatCount++;
+  }
+}
+
+async function start(){
+  $("err").textContent="";
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  }catch(e){
+    $("err").textContent="マイクを取得できない。ブラウザのマイク許可と、HTTPS（GitHub Pages）で開いているか確認してくれ。";
+    return;
+  }
+  ctx = new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"});
+  const src = ctx.createMediaStreamSource(stream);
+  analyser = ctx.createAnalyser();
+  analyser.fftSize = 2048;
+  analyser.smoothingTimeConstant = 0;
+  src.connect(analyser);
+  prevMag=null; prevFlux=0; lastOnsetAt=-1; onsets=[]; updateStats();
+  gridStart = ctx.currentTime + 0.6;
+  nextBeatTime = gridStart; beatCount=0;
+  schedTimer = setInterval(scheduler, 25); scheduler();
+  running=true;
+  $("startBtn").textContent="■ 停止";
+  loop();
+}
+function stop(){
+  running=false;
+  if(schedTimer) clearInterval(schedTimer);
+  if(rafId) cancelAnimationFrame(rafId);
+  if(stream) stream.getTracks().forEach(t=>t.stop());
+  if(ctx) ctx.close();
+  ctx=null; stream=null; analyser=null;
+  $("startBtn").textContent="▶ 開始";
+  $("level").style.width="0%";
+}
+$("startBtn").addEventListener("click",()=> running?stop():start());
+$("resetBtn").addEventListener("click",()=>{ onsets=[]; updateStats(); draw(); $("lastDev").textContent="-- ms"; });
+
+function detect(){
+  const bins = analyser.frequencyBinCount;
+  const mag = new Float32Array(bins);
+  analyser.getFloatFrequencyData(mag); // dB
+  const sr = ctx.sampleRate, binHz = sr/analyser.fftSize;
+  const lo = Math.floor(250/binHz), hi = Math.min(bins-1, Math.ceil(9000/binHz));
+  // linear magnitude, spectral flux (positive diffs only)
+  let flux=0, energy=0;
+  const lin = new Float32Array(hi-lo+1);
+  for(let i=lo;i<=hi;i++){
+    const m = Math.pow(10, mag[i]/20);
+    lin[i-lo]=m; energy+=m;
+    if(prevMag){ const d=m-prevMag[i-lo]; if(d>0) flux+=d; }
+  }
+  prevMag=lin;
+  const level = Math.min(1, energy/6);
+  $("level").style.width = Math.round(level*100)+"%";
+  $("level").style.background = level>0.85 ? "var(--bad)" : "var(--good)";
+
+  const now = ctx.currentTime;
+  const thr = Number(sensEl.value);
+  const refractory = Math.min(0.070, tripletMs()/1000*0.55);
+  if(prevMag && flux>thr && flux>=prevFlux && now-lastOnsetAt>refractory && now>gridStart-0.05){
+    lastOnsetAt=now;
+    // FFT window smears the attack; back off ~12ms plus user offset
+    const t = now - 0.012 + Number(offsetEl.value)/1000;
+    registerOnset(t);
+  }
+  prevFlux=flux;
+}
+
+function registerOnset(t){
+  const bs=beatSec(), slot=bs/3;
+  const rel=(t-gridStart)/slot;
+  const nearest=Math.round(rel);
+  const devMs=(rel-nearest)*slot*1000;
+  const pos=((nearest%3)+3)%3;
+  onsets.push({t, dev:devMs, pos});
+  if(onsets.length>300) onsets.splice(0,onsets.length-300);
+  const el=$("lastDev");
+  el.textContent=(devMs>=0?"+":"")+devMs.toFixed(0)+" ms";
+  const a=Math.abs(devMs);
+  el.style.color = a<=15?"var(--good)":a<=30?"var(--warn)":"var(--bad)";
+  updateStats();
+}
+
+function fmt(v){ return v==null?"--":(v>=0?"+":"")+v.toFixed(0)+"ms"; }
+function updateStats(){
+  const recent=onsets.slice(-30);
+  $("stN").textContent=recent.length;
+  if(recent.length===0){
+    ["stMean","stSd","stIn15","stP1","stP2","stP3"].forEach(id=>$(id).textContent="--");
+    $("verdict").textContent = running ? "クリックに合わせて三連符を弾いてくれ。" : "開始して、クリックに合わせて三連符を弾いてくれ。";
+    return;
+  }
+  const devs=recent.map(o=>o.dev);
+  const mean=devs.reduce((a,b)=>a+b,0)/devs.length;
+  const sd=Math.sqrt(devs.reduce((a,b)=>a+(b-mean)**2,0)/devs.length);
+  const in15=devs.filter(d=>Math.abs(d)<=15).length/devs.length*100;
+  $("stMean").textContent=fmt(mean);
+  $("stSd").textContent=sd.toFixed(0)+"ms";
+  $("stIn15").textContent=in15.toFixed(0)+"%";
+  const posMean=[0,1,2].map(p=>{
+    const arr=recent.filter(o=>o.pos===p).map(o=>o.dev);
+    return arr.length?arr.reduce((a,b)=>a+b,0)/arr.length:null;
+  });
+  $("stP1").textContent=fmt(posMean[0]);
+  $("stP2").textContent=fmt(posMean[1]);
+  $("stP3").textContent=fmt(posMean[2]);
+
+  const v=$("verdict");
+  if(recent.length<12){ v.textContent="計測中… あと少し弾いてくれ（"+recent.length+"/12音）。"; return; }
+  const spread=(posMean.every(x=>x!=null))?Math.max(...posMean)-Math.min(...posMean):0;
+  if(posMean[1]!=null && posMean[2]!=null && posMean[1]<-15 && posMean[2]>15){
+    v.textContent="「タカタッ」型だ。2音目が寄って3音目が遅れている。";
+  }else if(sd<=12 && spread<=18){
+    v.textContent="三連符になっている。均等だ。";
+  }else if(sd<=20 && spread<=30){
+    v.textContent="ほぼ三連符だ。あと少しで均等になる。";
+  }else{
+    v.textContent="まだ崩れている。位置別平均を見て、寄っている音を意識しろ。";
+  }
+}
+
+function draw(){
+  const cv=$("tl"), g=cv.getContext("2d");
+  const W=cv.width,H=cv.height;
+  g.clearRect(0,0,W,H);
+  if(!ctx){ return; }
+  const now=ctx.currentTime, bs=beatSec(), win=bs*4;
+  const t0=now-win+bs*0.5; // show a little future
+  const xOf=t=>(t-t0)/win*W;
+  const yOf=dev=>H/2 - (dev/60)*(H/2-14);
+  // deviation guides
+  g.strokeStyle="#2c2c31"; g.lineWidth=1;
+  [-30,-15,15,30].forEach(d=>{ g.beginPath(); g.moveTo(0,yOf(d)); g.lineTo(W,yOf(d)); g.stroke(); });
+  g.strokeStyle="#e8c832"; g.lineWidth=2;
+  g.beginPath(); g.moveTo(0,yOf(0)); g.lineTo(W,yOf(0)); g.stroke();
+  g.fillStyle="#888"; g.font="22px system-ui";
+  g.fillText("+30ms 遅い",10,yOf(30)-6);
+  g.fillText("-30ms 早い",10,yOf(-30)+24);
+  // triplet grid verticals
+  const slot=bs/3;
+  const firstSlot=Math.floor((t0-gridStart)/slot);
+  for(let s=firstSlot;s<firstSlot+16;s++){
+    const t=gridStart+s*slot, x=xOf(t);
+    if(x<0||x>W) continue;
+    const pos=((s%3)+3)%3;
+    g.strokeStyle=pos===0?"#555":"#2c2c31";
+    g.lineWidth=pos===0?2:1;
+    g.beginPath(); g.moveTo(x,0); g.lineTo(x,H); g.stroke();
+  }
+  // onsets
+  const colors=["#4fc3f7","#ba68c8","#ffb74d"];
+  for(const o of onsets){
+    const x=xOf(o.t); if(x<0||x>W) continue;
+    const y=yOf(Math.max(-60,Math.min(60,o.dev)));
+    g.fillStyle=colors[o.pos];
+    g.beginPath(); g.arc(x,y,9,0,Math.PI*2); g.fill();
+  }
+}
+
+function loop(){
+  if(!running) return;
+  detect(); draw();
+  rafId=requestAnimationFrame(loop);
+}
+draw();
+</script>
+</body>
+</html>
