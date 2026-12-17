@@ -36,6 +36,12 @@
   .check label { margin:0; color:var(--text); font-size:14px; }
   #err { color:var(--bad); font-size:14px; min-height:20px; }
   .pos1{color:#4fc3f7}.pos2{color:#ba68c8}.pos3{color:#ffb74d}
+  #metroDots{display:flex;gap:18px;justify-content:center;align-items:center;padding:8px 0 2px}
+  .mdot{width:34px;height:34px;border-radius:50%;background:#26262c;border:2px solid var(--line);transition:background .05s,transform .05s}
+  .mdot.on1{background:#4fc3f7;transform:scale(1.35)}
+  .mdot.on2{background:#ba68c8;transform:scale(1.2)}
+  .mdot.on3{background:#ffb74d;transform:scale(1.2)}
+  #beatNum{text-align:center;color:var(--muted);font-size:13px}
 </style>
 </head>
 <body>
@@ -92,6 +98,11 @@
       </div>
     </div>
     <div id="err"></div>
+  </div>
+
+  <div class="panel">
+    <div id="metroDots"><div class="mdot" id="md0"></div><div class="mdot" id="md1"></div><div class="mdot" id="md2"></div></div>
+    <div id="beatNum">三連符インジケーター（左から1・2・3音目）</div>
   </div>
 
   <div class="panel flash" id="devPanel">
@@ -232,6 +243,8 @@ function stop(){
   ctx=null; stream=null; analyser=null;
   $("startBtn").textContent="▶ 開始";
   $("level").style.width="0%";
+  for(let i=0;i<3;i++) $("md"+i).className="mdot";
+  $("beatNum").textContent="三連符インジケーター（左から1・2・3音目）";
 }
 $("startBtn").addEventListener("click",()=> running?stop():start());
 $("resetBtn").addEventListener("click",()=>{ onsets=[]; updateStats(); draw(); $("lastDev").textContent="-- ms"; });
@@ -331,7 +344,23 @@ function updateStats(){
   }
 }
 
+let lastSlotShown=-1;
+function updateMetroDots(){
+  if(!ctx || !running) return;
+  const slot=beatSec()/3;
+  const rel=(ctx.currentTime-gridStart)/slot;
+  const cur=Math.floor(rel);
+  if(cur===lastSlotShown) return;
+  lastSlotShown=cur;
+  const pos=((cur%3)+3)%3;
+  for(let i=0;i<3;i++){
+    const el=$("md"+i);
+    el.className="mdot"+(i===pos && cur>=0 ? " on"+(i+1) : "");
+  }
+  if(cur>=0) $("beatNum").textContent="拍 "+(Math.floor(cur/3)%4+1)+" / 4　・　"+(pos+1)+"音目";
+}
 function draw(){
+  updateMetroDots();
   const cv=$("tl"), g=cv.getContext("2d");
   const W=cv.width,H=cv.height;
   g.clearRect(0,0,W,H);
