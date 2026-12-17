@@ -192,8 +192,8 @@ $("deviceSel").addEventListener("change", async e=>{
 async function start(){
   $("err").textContent="";
   try{
-    const audio = {echoCancellation:false,noiseSuppression:false,autoGainControl:false};
-    if(selectedDeviceId) audio.deviceId = {exact:selectedDeviceId};
+    // スマホマイクでは処理OFF指定が極端に小さい入力になる場合があるため既定処理に任せる
+    const audio = selectedDeviceId ? {deviceId:{exact:selectedDeviceId}} : true;
     stream = await navigator.mediaDevices.getUserMedia({audio});
   }catch(e){
     $("err").textContent="マイクを取得できない。ブラウザのマイク許可と、HTTPS（GitHub Pages）で開いているか確認してくれ。";
