@@ -67,6 +67,10 @@
         <label>遅延補正オフセット <span class="val" id="offsetVal">0</span>ms（全部+20msなら−20に）</label>
         <input type="range" id="offset" min="-100" max="100" step="1" value="0">
       </div>
+      <div class="grow">
+        <label>入力ゲイン <span class="val" id="gainVal">x4</span>（レベルが小さい時は上げる）</label>
+        <input type="range" id="gain" min="1" max="30" step="1" value="4">
+      </div>
       <div class="check">
         <input type="checkbox" id="subClick">
         <label for="subClick">三連符クリックも鳴らす</label>
@@ -122,7 +126,8 @@
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const bpmEl=$("bpm"), bpmRange=$("bpmRange"), sensEl=$("sens"), offsetEl=$("offset");
+const bpmEl=$("bpm"), bpmRange=$("bpmRange"), sensEl=$("sens"), offsetEl=$("offset"), gainEl=$("gain");
+let gainNode=null;
 let ctx=null, stream=null, analyser=null, rafId=null, schedTimer=null;
 let running=false;
 let nextBeatTime=0, beatCount=0, gridStart=0;
@@ -141,6 +146,7 @@ bpmEl.addEventListener("input",()=>syncBpm("num"));
 bpmRange.addEventListener("input",()=>syncBpm("range"));
 sensEl.addEventListener("input",()=>$("sensVal").textContent=Number(sensEl.value).toFixed(3));
 offsetEl.addEventListener("input",()=>$("offsetVal").textContent=offsetEl.value);
+gainEl.addEventListener("input",()=>{ $("gainVal").textContent="x"+gainEl.value; if(gainNode) gainNode.gain.value=Number(gainEl.value); });
 syncBpm("num");
 
 function clickAt(t, freq, gain){
@@ -197,10 +203,12 @@ async function start(){
   await ctx.resume(); // getUserMedia待ちでユーザー操作の文脈を失うとsuspendedになる対策
   populateDevices();
   const src = ctx.createMediaStreamSource(stream);
+  gainNode = ctx.createGain();
+  gainNode.gain.value = Number(gainEl.value);
   analyser = ctx.createAnalyser();
   analyser.fftSize = 2048;
   analyser.smoothingTimeConstant = 0;
-  src.connect(analyser);
+  src.connect(gainNode).connect(analyser);
   prevMag=null; prevFlux=0; prevRms=0; peakFlux=0; lastOnsetAt=-1; onsets=[]; updateStats();
   gridStart = ctx.currentTime + 0.6;
   nextBeatTime = gridStart; beatCount=0;
