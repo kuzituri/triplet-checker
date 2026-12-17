@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Triplet Checker v10 — 三連符チェッカー</title>
+<title>Triplet Checker v11 — 三連符チェッカー</title>
 <style>
   :root { color-scheme: dark; --bg:#111; --panel:#1b1b1f; --line:#333; --text:#eee; --muted:#999; --accent:#e8c832; --good:#4caf50; --warn:#ff9800; --bad:#f44336; }
   * { box-sizing: border-box; }
@@ -46,7 +46,7 @@
 </head>
 <body>
 <main>
-  <h1>TRIPLET <span class="sub">CHECKER</span> <span style="font-size:14px;color:var(--muted)">v10</span></h1>
+  <h1>TRIPLET <span class="sub">CHECKER</span> <span style="font-size:14px;color:var(--muted)">v11</span></h1>
   <p class="note">ギターの音をマイク／オーディオインターフェースで拾い、メトロノームの三連符グリッド（1拍に3音）からのずれをmsで表示する。<strong>クリック音を拾わないようヘッドホン推奨。</strong>歪みが強いと検出が鈍るので、クリーン〜軽いクランチが正確だ。</p>
 
   <div class="panel">
@@ -177,10 +177,10 @@ function scheduler(){
   while(nextBeatTime < ctx.currentTime + 0.15){
     const bs=beatSec();
     const cv=Number(clickVolEl.value)/100;
-    clickAt(nextBeatTime, beatCount%4===0?1568:1047, 0.5*cv);
+    clickAt(nextBeatTime, beatCount%4===0?6500:5500, 0.35*cv);
     if($("subClick").checked){
-      clickAt(nextBeatTime+bs/3, 784, 0.2*cv);
-      clickAt(nextBeatTime+2*bs/3, 784, 0.2*cv);
+      clickAt(nextBeatTime+bs/3, 4500, 0.15*cv);
+      clickAt(nextBeatTime+2*bs/3, 4500, 0.15*cv);
     }
     nextBeatTime += bs;
     beatCount++;
@@ -254,11 +254,11 @@ function detect(){
   const mag = new Float32Array(bins);
   analyser.getFloatFrequencyData(mag); // dB
   const sr = ctx.sampleRate, binHz = sr/analyser.fftSize;
-  const lo = Math.floor(250/binHz), hi = Math.min(bins-1, Math.ceil(9000/binHz));
+  const lo = Math.floor(250/binHz), hi = Math.min(bins-1, Math.ceil(4000/binHz)); // クリック(4.5kHz以上)を検出帯域から外す
   // linear magnitude, spectral flux (positive diffs only)
   let flux=0, energy=0;
   const lin = new Float32Array(hi-lo+1);
-  const clickFreqs=[784,1047,1568];
+  const clickFreqs=[4500,5500,6500];
   for(let i=lo;i<=hi;i++){
     const f=i*binHz;
     if(clickFreqs.some(cf=>Math.abs(f-cf)<cf*0.07)){ lin[i-lo]=0; continue; } // クリック音の帯域は検出から除外
