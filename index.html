@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Triplet Checker v18 — 三連符チェッカー</title>
+<title>Triplet Checker v19 — 三連符チェッカー</title>
 <style>
   :root { color-scheme: dark; --bg:#111; --panel:#1b1b1f; --line:#333; --text:#eee; --muted:#999; --accent:#e8c832; --good:#4caf50; --warn:#ff9800; --bad:#f44336; }
   * { box-sizing: border-box; }
@@ -46,7 +46,7 @@
 </head>
 <body>
 <main>
-  <h1>TRIPLET <span class="sub">CHECKER</span> <span style="font-size:14px;color:var(--muted)">v18</span></h1>
+  <h1>TRIPLET <span class="sub">CHECKER</span> <span style="font-size:14px;color:var(--muted)">v19</span></h1>
   <p class="note">ギターの音をマイク／オーディオインターフェースで拾い、メトロノームの三連符グリッド（1拍に3音）からのずれをmsで表示する。<strong>クリック音を拾わないようヘッドホン推奨。</strong>歪みが強いと検出が鈍るので、クリーン〜軽いクランチが正確だ。</p>
 
   <div class="panel">
@@ -157,8 +157,14 @@ function syncBpm(from){
   $("bpmVal").textContent=bpm();
   $("intervalVal").textContent=Math.round(tripletMs());
 }
-bpmEl.addEventListener("input",()=>syncBpm("num"));
-bpmRange.addEventListener("input",()=>syncBpm("range"));
+function reanchorGrid(){
+  if(!ctx || !running) return;
+  gridStart = ctx.currentTime + 0.3;
+  nextBeatTime = gridStart; beatCount = 0; lastSlotShown = -1;
+  onsets = []; updateStats();
+}
+bpmEl.addEventListener("input",()=>{ syncBpm("num"); reanchorGrid(); });
+bpmRange.addEventListener("input",()=>{ syncBpm("range"); reanchorGrid(); });
 sensEl.addEventListener("input",()=>$("sensVal").textContent=Number(sensEl.value).toFixed(3));
 offsetEl.addEventListener("input",()=>$("offsetVal").textContent=offsetEl.value);
 clickVolEl.addEventListener("input",()=>$("clickVolVal").textContent=clickVolEl.value);
@@ -354,10 +360,14 @@ function updateStats(){
 }
 
 let lastSlotShown=-1;
+function visualNow(){
+  const lat = (ctx.outputLatency||0) + (ctx.baseLatency||0);
+  return ctx.currentTime - Math.min(lat, 0.3);
+}
 function updateMetroDots(){
   if(!ctx || !running) return;
   const slot=beatSec()/3;
-  const rel=(ctx.currentTime-gridStart)/slot;
+  const rel=(visualNow()-gridStart)/slot;
   const cur=Math.floor(rel);
   if(cur===lastSlotShown) return;
   lastSlotShown=cur;
@@ -374,7 +384,7 @@ function draw(){
   const W=cv.width,H=cv.height;
   g.clearRect(0,0,W,H);
   if(!ctx){ return; }
-  const now=ctx.currentTime, bs=beatSec(), win=bs*4;
+  const now=visualNow(), bs=beatSec(), win=bs*4;
   const t0=now-win+bs*0.5; // show a little future
   const xOf=t=>(t-t0)/win*W;
   const yOf=dev=>H/2 - (dev/60)*(H/2-14);
