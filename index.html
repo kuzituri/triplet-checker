@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Triplet Checker v17 — 三連符チェッカー</title>
+<title>Triplet Checker v18 — 三連符チェッカー</title>
 <style>
   :root { color-scheme: dark; --bg:#111; --panel:#1b1b1f; --line:#333; --text:#eee; --muted:#999; --accent:#e8c832; --good:#4caf50; --warn:#ff9800; --bad:#f44336; }
   * { box-sizing: border-box; }
@@ -46,7 +46,7 @@
 </head>
 <body>
 <main>
-  <h1>TRIPLET <span class="sub">CHECKER</span> <span style="font-size:14px;color:var(--muted)">v17</span></h1>
+  <h1>TRIPLET <span class="sub">CHECKER</span> <span style="font-size:14px;color:var(--muted)">v18</span></h1>
   <p class="note">ギターの音をマイク／オーディオインターフェースで拾い、メトロノームの三連符グリッド（1拍に3音）からのずれをmsで表示する。<strong>クリック音を拾わないようヘッドホン推奨。</strong>歪みが強いと検出が鈍るので、クリーン〜軽いクランチが正確だ。</p>
 
   <div class="panel">
@@ -285,10 +285,10 @@ function detect(){
   fluxHist.push(flux); if(fluxHist.length>90) fluxHist.shift();
   const sorted=[...fluxHist].sort((a,b)=>a-b);
   const median=sorted[Math.floor(sorted.length/2)]||0;
-  const effThr=Math.max(thr, median*4);
+  const effThr=Math.max(thr, median*2);
   if(!armed && ((flux<effThr*0.5 && rms<onsetRms*0.7) || now-lastOnsetAt>tripletMs()/1000*0.85)) armed=true; // 次の三連符スロット前には必ず再武装
   const refractory = Math.max(0.090, tripletMs()/1000*0.80);
-  const fluxHit = flux>effThr && flux>=prevFlux;
+  const fluxHit = flux>effThr;
   const rmsHit = rms>0.015 && rms>prevRms*2.0 && flux>effThr*0.7;
   if(prevMag && armed && (fluxHit||rmsHit) && now-lastOnsetAt>refractory && now>gridStart-0.05){
     armed=false; onsetRms=rms;
