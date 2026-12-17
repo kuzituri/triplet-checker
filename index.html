@@ -146,7 +146,7 @@ let gainNode=null;
 let ctx=null, stream=null, analyser=null, rafId=null, schedTimer=null;
 let running=false;
 let nextBeatTime=0, beatCount=0, gridStart=0;
-let prevMag=null, prevFlux=0, lastOnsetAt=-1, prevRms=0, peakFlux=0, peakFluxAt=0, selectedDeviceId="";
+let prevMag=null, prevFlux=0, lastOnsetAt=-1, prevRms=0, peakFlux=0, peakFluxAt=0, selectedDeviceId="", fluxHist=[], armed=true;
 let onsets=[]; // {t (ctx time), dev ms, pos 0..2}
 
 function bpm(){ return Math.min(260, Math.max(40, Number(bpmEl.value)||150)); }
@@ -226,7 +226,7 @@ async function start(){
   analyser.fftSize = 2048;
   analyser.smoothingTimeConstant = 0;
   src.connect(gainNode).connect(analyser);
-  prevMag=null; prevFlux=0; prevRms=0; peakFlux=0; lastOnsetAt=-1; onsets=[]; updateStats();
+  prevMag=null; prevFlux=0; prevRms=0; peakFlux=0; fluxHist=[]; armed=true; lastOnsetAt=-1; onsets=[]; updateStats();
   gridStart = ctx.currentTime + 0.6;
   nextBeatTime = gridStart; beatCount=0;
   schedTimer = setInterval(scheduler, 25); scheduler();
@@ -279,10 +279,17 @@ function detect(){
   if(flux>peakFlux || now-peakFluxAt>2){ peakFlux=flux; peakFluxAt=now; }
   $("diag").textContent = "ctx="+ctx.state+" RMS="+rms.toFixed(3)+" flux="+flux.toFixed(3)+" 直近ピークflux="+peakFlux.toFixed(3)+" 閾値="+Number(sensEl.value).toFixed(3);
   const thr = Number(sensEl.value);
-  const refractory = Math.min(0.070, tripletMs()/1000*0.55);
-  const fluxHit = flux>thr && flux>=prevFlux;
-  const rmsHit = rms>0.015 && rms>prevRms*2.0 && flux>thr*0.4;
-  if(prevMag && (fluxHit||rmsHit) && now-lastOnsetAt>refractory && now>gridStart-0.05){
+  // 適応閾値: 直近のflux中央値の3倍も超えないと検出しない（残響・減衰中の揺れ対策）
+  fluxHist.push(flux); if(fluxHist.length>90) fluxHist.shift();
+  const sorted=[...fluxHist].sort((a,b)=>a-b);
+  const median=sorted[Math.floor(sorted.length/2)]||0;
+  const effThr=Math.max(thr, median*3);
+  if(!armed && flux<effThr*0.6) armed=true; // 一度静まるまで再検出しない
+  const refractory = Math.max(0.080, tripletMs()/1000*0.70);
+  const fluxHit = flux>effThr && flux>=prevFlux;
+  const rmsHit = rms>0.015 && rms>prevRms*2.0 && flux>effThr*0.7;
+  if(prevMag && armed && (fluxHit||rmsHit) && now-lastOnsetAt>refractory && now>gridStart-0.05){
+    armed=false;
     lastOnsetAt=now;
     // FFT window smears the attack; back off ~12ms plus user offset
     const t = now - 0.012 + Number(offsetEl.value)/1000;
