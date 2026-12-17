@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Triplet Checker v12 — 三連符チェッカー</title>
+<title>Triplet Checker v13 — 三連符チェッカー</title>
 <style>
   :root { color-scheme: dark; --bg:#111; --panel:#1b1b1f; --line:#333; --text:#eee; --muted:#999; --accent:#e8c832; --good:#4caf50; --warn:#ff9800; --bad:#f44336; }
   * { box-sizing: border-box; }
@@ -46,7 +46,7 @@
 </head>
 <body>
 <main>
-  <h1>TRIPLET <span class="sub">CHECKER</span> <span style="font-size:14px;color:var(--muted)">v12</span></h1>
+  <h1>TRIPLET <span class="sub">CHECKER</span> <span style="font-size:14px;color:var(--muted)">v13</span></h1>
   <p class="note">ギターの音をマイク／オーディオインターフェースで拾い、メトロノームの三連符グリッド（1拍に3音）からのずれをmsで表示する。<strong>クリック音を拾わないようヘッドホン推奨。</strong>歪みが強いと検出が鈍るので、クリーン〜軽いクランチが正確だ。</p>
 
   <div class="panel">
@@ -75,7 +75,7 @@
       </div>
       <div class="grow">
         <label>入力ゲイン <span class="val" id="gainVal">x4</span>（レベルが小さい時は上げる）</label>
-        <input type="range" id="gain" min="1" max="200" step="1" value="4">
+        <input type="range" id="gain" min="-100" max="100" step="1" value="0">
       </div>
       <div class="grow">
         <label>クリック音量 <span class="val" id="clickVolVal">50</span>%（マイクが拾うなら下げる／0で無音）</label>
@@ -162,7 +162,8 @@ bpmRange.addEventListener("input",()=>syncBpm("range"));
 sensEl.addEventListener("input",()=>$("sensVal").textContent=Number(sensEl.value).toFixed(3));
 offsetEl.addEventListener("input",()=>$("offsetVal").textContent=offsetEl.value);
 clickVolEl.addEventListener("input",()=>$("clickVolVal").textContent=clickVolEl.value);
-gainEl.addEventListener("input",()=>{ $("gainVal").textContent="x"+gainEl.value; if(gainNode) gainNode.gain.value=Number(gainEl.value); });
+function gainValue(){ return 4*Math.pow(50, Number(gainEl.value)/100); } // 中央(0)=x4、右端=x200、左端=x0.08
+gainEl.addEventListener("input",()=>{ const g=gainValue(); $("gainVal").textContent="x"+(g>=10?Math.round(g):g.toFixed(1)); if(gainNode) gainNode.gain.value=g; });
 syncBpm("num");
 
 function clickAt(t, freq, gain){
@@ -221,7 +222,7 @@ async function start(){
   populateDevices();
   const src = ctx.createMediaStreamSource(stream);
   gainNode = ctx.createGain();
-  gainNode.gain.value = Number(gainEl.value);
+  gainNode.gain.value = gainValue();
   analyser = ctx.createAnalyser();
   analyser.fftSize = 2048;
   analyser.smoothingTimeConstant = 0;
