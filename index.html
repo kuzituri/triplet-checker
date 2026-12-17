@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Triplet Checker v11 — 三連符チェッカー</title>
+<title>Triplet Checker v12 — 三連符チェッカー</title>
 <style>
   :root { color-scheme: dark; --bg:#111; --panel:#1b1b1f; --line:#333; --text:#eee; --muted:#999; --accent:#e8c832; --good:#4caf50; --warn:#ff9800; --bad:#f44336; }
   * { box-sizing: border-box; }
@@ -46,7 +46,7 @@
 </head>
 <body>
 <main>
-  <h1>TRIPLET <span class="sub">CHECKER</span> <span style="font-size:14px;color:var(--muted)">v11</span></h1>
+  <h1>TRIPLET <span class="sub">CHECKER</span> <span style="font-size:14px;color:var(--muted)">v12</span></h1>
   <p class="note">ギターの音をマイク／オーディオインターフェースで拾い、メトロノームの三連符グリッド（1拍に3音）からのずれをmsで表示する。<strong>クリック音を拾わないようヘッドホン推奨。</strong>歪みが強いと検出が鈍るので、クリーン〜軽いクランチが正確だ。</p>
 
   <div class="panel">
@@ -128,7 +128,7 @@
       <div class="stat"><div class="k">検出数（直近30）</div><div class="v" id="stN">0</div></div>
       <div class="stat"><div class="k">平均ずれ</div><div class="v" id="stMean">--</div></div>
       <div class="stat"><div class="k">ばらつき（標準偏差）</div><div class="v" id="stSd">--</div></div>
-      <div class="stat"><div class="k">±15ms以内</div><div class="v" id="stIn15">--</div></div>
+      <div class="stat"><div class="k">±20ms以内</div><div class="v" id="stIn15">--</div></div>
       <div class="stat"><div class="k pos1">1音目 平均</div><div class="v" id="stP1">--</div></div>
       <div class="stat"><div class="k pos2">2音目 平均</div><div class="v" id="stP2">--</div></div>
       <div class="stat"><div class="k pos3">3音目 平均</div><div class="v" id="stP3">--</div></div>
@@ -325,7 +325,7 @@ function updateStats(){
   const devs=recent.map(o=>o.dev);
   const mean=devs.reduce((a,b)=>a+b,0)/devs.length;
   const sd=Math.sqrt(devs.reduce((a,b)=>a+(b-mean)**2,0)/devs.length);
-  const in15=devs.filter(d=>Math.abs(d)<=15).length/devs.length*100;
+  const in15=devs.filter(d=>Math.abs(d)<=20).length/devs.length*100;
   $("stMean").textContent=fmt(mean);
   $("stSd").textContent=sd.toFixed(0)+"ms";
   $("stIn15").textContent=in15.toFixed(0)+"%";
@@ -342,9 +342,9 @@ function updateStats(){
   const spread=(posMean.every(x=>x!=null))?Math.max(...posMean)-Math.min(...posMean):0;
   if(posMean[1]!=null && posMean[2]!=null && posMean[1]<-15 && posMean[2]>15){
     v.textContent="「タカタッ」型だ。2音目が寄って3音目が遅れている。";
-  }else if(sd<=12 && spread<=18){
+  }else if(sd<=18 && spread<=25){
     v.textContent="三連符になっている。均等だ。";
-  }else if(sd<=20 && spread<=30){
+  }else if(sd<=28 && spread<=40){
     v.textContent="ほぼ三連符だ。あと少しで均等になる。";
   }else{
     v.textContent="まだ崩れている。位置別平均を見て、寄っている音を意識しろ。";
