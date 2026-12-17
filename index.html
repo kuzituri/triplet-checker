@@ -71,6 +71,10 @@
         <label>入力ゲイン <span class="val" id="gainVal">x20</span>（レベルが小さい時は上げる）</label>
         <input type="range" id="gain" min="1" max="200" step="1" value="20">
       </div>
+      <div class="grow">
+        <label>クリック音量 <span class="val" id="clickVolVal">50</span>%（マイクが拾うなら下げる／0で無音）</label>
+        <input type="range" id="clickVol" min="0" max="100" step="5" value="50">
+      </div>
       <div class="check">
         <input type="checkbox" id="subClick">
         <label for="subClick">三連符クリックも鳴らす</label>
@@ -126,7 +130,7 @@
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const bpmEl=$("bpm"), bpmRange=$("bpmRange"), sensEl=$("sens"), offsetEl=$("offset"), gainEl=$("gain");
+const bpmEl=$("bpm"), bpmRange=$("bpmRange"), sensEl=$("sens"), offsetEl=$("offset"), gainEl=$("gain"), clickVolEl=$("clickVol");
 let gainNode=null;
 let ctx=null, stream=null, analyser=null, rafId=null, schedTimer=null;
 let running=false;
@@ -146,6 +150,7 @@ bpmEl.addEventListener("input",()=>syncBpm("num"));
 bpmRange.addEventListener("input",()=>syncBpm("range"));
 sensEl.addEventListener("input",()=>$("sensVal").textContent=Number(sensEl.value).toFixed(3));
 offsetEl.addEventListener("input",()=>$("offsetVal").textContent=offsetEl.value);
+clickVolEl.addEventListener("input",()=>$("clickVolVal").textContent=clickVolEl.value);
 gainEl.addEventListener("input",()=>{ $("gainVal").textContent="x"+gainEl.value; if(gainNode) gainNode.gain.value=Number(gainEl.value); });
 syncBpm("num");
 
@@ -160,10 +165,11 @@ function clickAt(t, freq, gain){
 function scheduler(){
   while(nextBeatTime < ctx.currentTime + 0.15){
     const bs=beatSec();
-    clickAt(nextBeatTime, beatCount%4===0?1568:1047, 0.25);
+    const cv=Number(clickVolEl.value)/100;
+    clickAt(nextBeatTime, beatCount%4===0?1568:1047, 0.5*cv);
     if($("subClick").checked){
-      clickAt(nextBeatTime+bs/3, 784, 0.10);
-      clickAt(nextBeatTime+2*bs/3, 784, 0.10);
+      clickAt(nextBeatTime+bs/3, 784, 0.2*cv);
+      clickAt(nextBeatTime+2*bs/3, 784, 0.2*cv);
     }
     nextBeatTime += bs;
     beatCount++;
@@ -239,7 +245,10 @@ function detect(){
   // linear magnitude, spectral flux (positive diffs only)
   let flux=0, energy=0;
   const lin = new Float32Array(hi-lo+1);
+  const clickFreqs=[784,1047,1568];
   for(let i=lo;i<=hi;i++){
+    const f=i*binHz;
+    if(clickFreqs.some(cf=>Math.abs(f-cf)<cf*0.07)){ lin[i-lo]=0; continue; } // クリック音の帯域は検出から除外
     const m = Math.pow(10, mag[i]/20);
     lin[i-lo]=m; energy+=m;
     if(prevMag){ const d=m-prevMag[i-lo]; if(d>0) flux+=d; }
